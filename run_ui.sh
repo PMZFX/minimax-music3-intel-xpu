@@ -38,5 +38,4 @@ if ! curl -fsS http://127.0.0.1:8188/system_stats >/dev/null 2>&1; then
 fi
 
 cd "$ROOT"
-exec "$ROOT/.venv/bin/python" -m uvicorn web.app:app --host 127.0.0.1 --port "${UI_PORT:-7860}"
-
+"$ROOT/.venv/bin/python" -m uvicorn web.app:app --host 127.0.0.1 --port "${UI_PORT:-7860}"
