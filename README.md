@@ -29,9 +29,47 @@ packages are installed in `.venv`, so that shared environment is not modified.
 ```
 
 Open <http://127.0.0.1:7860>. The studio UI provides music direction presets,
-lyrics and structure editing, instrumental mode, duration and seed controls,
+lyrics and structure editing, instrumental mode, approximate ending-time goals,
 live pipeline progress, playback, and FLAC downloads—without exposing the
 underlying ComfyUI graph.
+
+The length goal is intentionally described as approximate. Music 3 can choose
+to emit its end token early, so the studio adds an arrangement timeline to the
+caption and expands instrumental structure tags. Instrumentals use the target
+as an exact generation ceiling. Vocal songs may get modest completion headroom;
+**Relaxed**, **Balanced**, and **Strong** tune it, with Strong using the exact
+target ceiling. Turn **Guide ending** off to recover the original
+maximum-duration behavior. A configurable 1.5–5 second ending safety fade is
+also available (3 seconds by default) to prevent an audible hard cut when the
+model reaches its ceiling before completing the planned outro. This uses local
+`ffmpeg`/`ffprobe` during output materialization.
+
+## Optional writing assistant on GPU 1
+
+The studio can use a controller-owned OpenAI-compatible Qwen endpoint for style
+ideas, Music 3 caption enhancement, original lyrics, and song structure. Its
+three UI modes are explicit:
+
+- **Off** — no assistant request can run.
+- **Fill blanks** — populate an empty field without replacing authored work.
+- **Improve existing** — revise the current field when its action is clicked.
+
+On this dual-B70 workstation, the default is the Qwen replica pinned to GPU 1,
+leaving Music 3 on GPU 0:
+
+```text
+http://127.0.0.1:8012/v1
+```
+
+The studio does not start, stop, or repair Qwen; that remains the Qwen
+controller's job. Portable installations can point at another compatible
+service without changing code:
+
+```bash
+MINIMAX_ASSISTANT_URL=http://127.0.0.1:8012/v1 \
+MINIMAX_ASSISTANT_MODEL=qwen3.8-27b-code-fast \
+./run_ui.sh
+```
 
 The output directory is editable under **Settings**. Its initial default is:
 
