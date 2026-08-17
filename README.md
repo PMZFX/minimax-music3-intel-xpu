@@ -7,11 +7,15 @@ ComfyUI's Intel XPU support directly.
 
 ![MiniMax Music 3 Battlemage Studio](docs/studio-ui.png)
 
-The selected model bundle is sized for a 24 GB B70:
+The selected model bundle is approximately 14.3 GB:
 
 - int8/pruned autoregressive text-and-music encoder (~9.2 GB)
 - fp16 diffusion transformer (~4.9 GB)
 - DAV audio decoder (~217 MB)
+
+It has been tested end-to-end on dual 31.9 GiB Arc Pro B70 cards. ComfyUI loads
+the stages sequentially, so one generation process uses one card while a second
+process can run independently on the other.
 
 The project-local virtual environment inherits only the known-good PyTorch XPU
 runtime from the existing `imggen` environment. Project-specific ComfyUI
@@ -93,3 +97,19 @@ environment; the PyTorch XPU wheels carry their matching SYCL runtime.
 - `scripts/doctor.py` — model, runtime, and dual-B70 verification
 
 Model checkpoints are downloaded separately and are never committed.
+
+## Validated result
+
+The included web path generated a 3.994-second, 44.1 kHz stereo FLAC on
+`xpu:0`. The AR composer, 30-step fp16 flow-matching stage, and DAV waveform
+decoder all executed successfully on the B70. `scripts/doctor.py` also performs
+asserted tensor work on every visible B70 rather than treating enumeration as a
+pass.
+
+## Upstream projects and licenses
+
+This repository's original launcher, web UI, workflow adapter, and tests are
+MIT licensed. ComfyUI is included as a pinned submodule and remains under its
+own GPL-3.0 license. MiniMax Music 3 checkpoints are downloaded separately from
+Hugging Face and remain governed by MiniMax's model license; they are not
+redistributed here.
