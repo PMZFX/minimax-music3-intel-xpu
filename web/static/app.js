@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const state = { promptId: null, clientId: crypto.randomUUID(), socket: null, running: false, startedAt: 0 };
+const state = { promptId: null, clientId: crypto.randomUUID(), socket: null, running: false, assisting: false, startedAt: 0 };
 const phases = {
   "1": ["dit", "Loading diffusion model", "Preparing the fp16 flow-matching model."],
   "2": ["ar", "Loading composer", "Moving the autoregressive music model onto Intel XPU."],
@@ -36,6 +36,13 @@ function setRunning(running) {
 }
 async function api(path, options = {}) { const response = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options }); const data = await response.json(); if (!response.ok) throw new Error(data.detail || `Request failed (${response.status})`); return data; }
 async function loadStatus() { try { const status = await api("/api/status"); $("#devicePill").classList.add("online"); $("#deviceText").textContent = status.device.replace("Intel(R) ", ""); } catch { $("#deviceText").textContent = "Backend offline"; } }
+async function loadAssistantStatus() {
+  try {
+    const status = await api("/api/assistant/status");
+    $("#assistantStatus").classList.toggle("online", status.online);
+    $("#assistantStatus").innerHTML = `<i></i>${status.online ? "Qwen ready on B70 GPU 1" : "Qwen GPU 1 is offline"}`;
+  } catch { $("#assistantStatus").innerHTML = "<i></i>Qwen GPU 1 is offline"; }
+}
 async function loadSettings() { const settings = await api("/api/settings"); $("#outputDirectory").value = settings.output_directory; }
 function openSocket() {
   if (state.socket && state.socket.readyState < 2) state.socket.close();
@@ -56,7 +63,7 @@ async function generate() {
   if (!caption || !lyrics) return setError("Music direction and lyrics/structure are required.");
   setRunning(true); state.startedAt = Date.now(); state.clientId = crypto.randomUUID(); openSocket();
   try {
-    const result = await api("/api/generate", { method: "POST", body: JSON.stringify({ caption, lyrics, seconds: Number($("#duration").value), seed: Number($("#seed").value), title: $("#title").value, client_id: state.clientId }) });
+    const result = await api("/api/generate", { method: "POST", body: JSON.stringify({ caption, lyrics, seconds: Number($("#duration").value), seed: Number($("#seed").value), title: $("#title").value, client_id: state.clientId, length_guidance: $("#lengthGuidance").checked, adherence: $("#adherence").value, instrumental: $("#instrumental").checked, ending_fade: Number($("#endingFade").value) }) });
     state.promptId = result.prompt_id; pollHistory();
   } catch (error) { fail(error.message); }
 }
@@ -66,15 +73,50 @@ function showResult(output) {
   if (!state.running) return; setRunning(false); $("#progressBar").style.width = "100%"; $("#resultCard").classList.remove("hidden"); $("#emptyState").classList.add("hidden");
   $("#resultTitle").textContent = $("#title").value || "Untitled"; $("#resultPath").textContent = output.path; $("#audioPlayer").src = `${output.url}?t=${Date.now()}`; $("#downloadButton").href = output.url;
   $("#resultDuration").textContent = `${Math.round((Date.now() - state.startedAt) / 1000)}s render`;
+  if (output.ending_fade) $("#resultDuration").title = `${output.ending_fade}s ending safety fade applied`;
   document.querySelectorAll(".pipeline li").forEach((item) => { item.classList.remove("active"); item.classList.add("done"); });
 }
 function fail(message) { setRunning(false); setError(message); }
-function syncDuration(value) { value = Math.max(1, Math.min(300, Number(value) || 1)); $("#duration").value = value; $("#durationRange").value = Math.max(4, value); }
+function timelineFor(seconds) {
+  const sections = seconds <= 35 ? [["Intro", 0, 15], ["Main", 15, 72], ["Final", 72, 88], ["Outro", 88, 100]] : seconds <= 95 ? [["Intro", 0, 10], ["Theme A", 10, 34], ["Theme B", 34, 58], ["Develop", 58, 78], ["Return", 78, 91], ["Outro", 91, 100]] : [["Intro", 0, 8], ["Theme A", 8, 25], ["Theme B", 25, 43], ["Develop", 43, 62], ["Bridge", 62, 76], ["Return", 76, 92], ["Outro", 92, 100]];
+  $("#timelinePreview").innerHTML = sections.map(([name, start, end]) => `<i style="width:${end - start}%" title="${name}: ${Math.round(seconds * start / 100)}–${Math.round(seconds * end / 100)} seconds">${name}</i>`).join("");
+}
+function syncDuration(value) { value = Math.max(1, Math.min(300, Number(value) || 1)); $("#duration").value = value; $("#durationRange").value = Math.max(4, value); timelineFor(value); }
+function syncAssistantMode() {
+  const enabled = $("#assistantMode").value !== "off";
+  document.querySelectorAll("[data-assist]").forEach((button) => button.disabled = !enabled || state.assisting);
+}
+async function assist(task) {
+  const mode = $("#assistantMode").value;
+  if (mode === "off" || state.assisting) return;
+  const target = (task === "style" || task === "caption") ? $("#caption") : $("#lyrics");
+  const instrumentalPlaceholder = "[Intro]\n(instrumental)\n\n[Outro]\n(instrumental)";
+  const isPlaceholder = task === "structure" && target.value.trim() === instrumentalPlaceholder;
+  if (mode === "fill" && target.value.trim() && !isPlaceholder) return setError(`${target === $("#caption") ? "Music direction" : "Lyrics"} is not blank. Select Improve existing to revise it.`);
+  if (task === "lyrics" && $("#instrumental").checked) {
+    $("#instrumental").checked = false;
+    $("#lyrics").disabled = false;
+    if (/^\[Intro\]\s*\(instrumental\)/.test($("#lyrics").value)) $("#lyrics").value = "";
+  }
+  state.assisting = true; syncAssistantMode(); setError(); $("#assistantCard").classList.add("busy");
+  const button = $(`[data-assist="${task}"]`); const oldText = button.textContent; button.textContent = "Writing…";
+  try {
+    const result = await api("/api/assist", { method: "POST", body: JSON.stringify({ task, mode, title: $("#title").value, caption: $("#caption").value, lyrics: $("#lyrics").value, target_seconds: Number($("#duration").value), instrumental: $("#instrumental").checked }) });
+    const field = result.target === "caption" ? $("#caption") : $("#lyrics");
+    field.value = result.content;
+    field.dispatchEvent(new Event("input"));
+  } catch (error) { setError(error.message); }
+  finally { state.assisting = false; $("#assistantCard").classList.remove("busy"); button.textContent = oldText; syncAssistantMode(); }
+}
 
-buildBars(); loadStatus(); loadSettings();
+buildBars(); loadStatus(); loadAssistantStatus(); loadSettings(); timelineFor(Number($("#duration").value)); syncAssistantMode();
 $("#captionCount").textContent = `${$("#caption").value.length.toLocaleString()} / 12,000`;
 $("#caption").addEventListener("input", (event) => $("#captionCount").textContent = `${event.target.value.length.toLocaleString()} / 12,000`);
 $("#durationRange").addEventListener("input", (event) => syncDuration(event.target.value)); $("#duration").addEventListener("input", (event) => syncDuration(event.target.value));
+document.querySelectorAll("[data-seconds]").forEach((button) => button.addEventListener("click", () => syncDuration(button.dataset.seconds)));
+$("#lengthGuidance").addEventListener("change", (event) => $(".length-panel").classList.toggle("disabled", !event.target.checked));
+$("#assistantMode").addEventListener("change", syncAssistantMode);
+document.querySelectorAll("[data-assist]").forEach((button) => button.addEventListener("click", () => assist(button.dataset.assist)));
 $("#randomSeed").addEventListener("click", () => $("#seed").value = Math.floor(Math.random() * 2 ** 31));
 $("#instrumental").addEventListener("change", (event) => { $("#lyrics").disabled = event.target.checked; if (event.target.checked) $("#lyrics").value = "[Intro]\n(instrumental)\n\n[Outro]\n(instrumental)"; else { $("#lyrics").value = "[Verse]\n\n[Chorus]\n\n[Outro]\n"; $("#lyrics").focus(); } });
 document.querySelectorAll("[data-preset]").forEach((button) => button.addEventListener("click", () => { $("#caption").value = presets[button.dataset.preset]; $("#caption").dispatchEvent(new Event("input")); }));
@@ -83,4 +125,3 @@ $("#generateButton").addEventListener("click", generate); $("#remixButton").addE
 document.addEventListener("keydown", (event) => { if ((event.metaKey || event.ctrlKey) && event.key === "Enter") generate(); });
 $("#settingsButton").addEventListener("click", () => $("#settingsDialog").showModal());
 $("#settingsForm").addEventListener("submit", async (event) => { event.preventDefault(); try { await api("/api/settings", { method: "PUT", body: JSON.stringify({ output_directory: $("#outputDirectory").value }) }); $("#settingsDialog").close(); setError(); } catch (error) { setError(error.message); } });
-

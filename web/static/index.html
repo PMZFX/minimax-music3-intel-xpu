@@ -31,6 +31,24 @@
         <input id="title" value="midnight_signal" maxlength="100" autocomplete="off">
       </label>
 
+      <section class="assistant-card" id="assistantCard">
+        <div class="assistant-head">
+          <div><span class="field-label">Writing assistant</span><small id="assistantStatus"><i></i>Checking B70 GPU 1…</small></div>
+          <select id="assistantMode" aria-label="Writing assistant mode">
+            <option value="off">Off</option>
+            <option value="fill">Fill blanks</option>
+            <option value="improve">Improve existing</option>
+          </select>
+        </div>
+        <p>Optional local Qwen help. It only changes a field when you click an action.</p>
+        <div class="assistant-actions">
+          <button type="button" data-assist="style">Invent style</button>
+          <button type="button" data-assist="caption">Enhance direction</button>
+          <button type="button" data-assist="lyrics">Write lyrics</button>
+          <button type="button" data-assist="structure">Build song plan</button>
+        </div>
+      </section>
+
       <div class="field">
         <div class="field-row"><span class="field-label">Music direction</span><span class="counter" id="captionCount">0 / 12,000</span></div>
         <textarea id="caption" rows="7" placeholder="Describe genre, tempo, key, vocals, instrumentation, arrangement, and production…">A nocturnal synthwave instrumental at 102 BPM in D minor. Pulsing analog bass, gated drum machine, glassy arpeggios and a soaring lead synth. Cinematic, spacious production with a slow build from restrained tension into a wide final section. No vocals.</textarea>
@@ -52,11 +70,24 @@
         <p class="hint">Use section tags on their own lines: [Intro], [Verse], [Chorus], [Bridge], [Instrumental], [Outro].</p>
       </div>
 
-      <div class="controls-grid">
-        <label class="field duration-field">
-          <span class="field-label">Maximum duration</span>
+      <div class="length-panel">
+        <div class="field-row">
+          <div><span class="field-label">Length goal</span><p class="hint">Guides the arrangement toward an ending time; exact duration can still vary.</p></div>
+          <label class="toggle"><input type="checkbox" id="lengthGuidance" checked><span></span>Guide ending</label>
+        </div>
+        <div class="controls-grid compact">
+          <label class="field duration-field">
+          <span class="field-label">Target duration</span>
           <div class="duration-control"><input type="range" id="durationRange" min="4" max="300" value="20" step="1"><div><input type="number" id="duration" min="1" max="300" value="20"><span>sec</span></div></div>
-        </label>
+          </label>
+          <label class="field"><span class="field-label">Adherence</span><select id="adherence"><option value="relaxed">Relaxed · more vocal headroom</option><option value="balanced" selected>Balanced</option><option value="strong">Strong · exact ceiling</option></select></label>
+        </div>
+        <div class="quick-times" aria-label="Target duration presets"><button data-seconds="30">0:30</button><button data-seconds="60">1:00</button><button data-seconds="120">2:00</button><button data-seconds="180">3:00</button><button data-seconds="300">5:00</button></div>
+        <div class="timeline-preview" id="timelinePreview"></div>
+        <label class="field fade-field"><span class="field-label">Ending safety fade</span><select id="endingFade"><option value="0">Off · raw ending</option><option value="1.5">Subtle · 1.5 seconds</option><option value="3" selected>Natural · 3 seconds</option><option value="5">Long · 5 seconds</option></select><p class="hint">Prevents a hard cut if Music 3 misses the planned outro.</p></label>
+      </div>
+
+      <div class="controls-grid seed-row">
         <label class="field">
           <span class="field-label">Seed</span>
           <div class="seed-control"><input type="number" id="seed" min="0" value="7"><button type="button" id="randomSeed" aria-label="Random seed">↻</button></div>
@@ -104,6 +135,7 @@
     <form method="dialog" id="settingsForm">
       <div class="dialog-head"><div><span class="eyebrow">Preferences</span><h2>Studio settings</h2></div><button class="icon-button" value="cancel" aria-label="Close">×</button></div>
       <label class="field"><span class="field-label">Output directory</span><input id="outputDirectory" required><p class="hint">An absolute local path. New renders are copied here automatically.</p></label>
+      <p class="hint">The writing assistant connects to the controller-owned Qwen replica on B70 GPU 1. This studio never starts or stops that service.</p>
       <div class="dialog-actions"><button class="text-button" value="cancel">Cancel</button><button class="primary-small" type="submit">Save setting</button></div>
     </form>
   </dialog>
@@ -111,4 +143,3 @@
   <script src="/app.js"></script>
 </body>
 </html>
-
