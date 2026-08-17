@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MiniMax Music 3 · Intel XPU</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="noise"></div>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="MiniMax Music 3 home">
+      <span class="brand-mark"><i></i><i></i><i></i><i></i></span>
+      <span><strong>MiniMax Music 3</strong><small>Battlemage Studio</small></span>
+    </a>
+    <div class="device-pill" id="devicePill"><span class="status-dot"></span><span id="deviceText">Connecting to XPU…</span></div>
+    <button class="icon-button" id="settingsButton" aria-label="Open settings" title="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.4a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8ZM19.4 13a7.7 7.7 0 0 0 0-2l2-1.5-2-3.4-2.4 1a8 8 0 0 0-1.7-1L15 3.5h-4L10.6 6a8 8 0 0 0-1.7 1L6.5 6.1l-2 3.4 2 1.5a7.7 7.7 0 0 0 0 2l-2 1.5 2 3.4 2.4-1a8 8 0 0 0 1.7 1l.4 2.6h4l.4-2.6a8 8 0 0 0 1.7-1l2.4 1 2-3.4-2-1.5Z"/></svg>
+    </button>
+  </header>
+
+  <main class="studio">
+    <section class="composer panel">
+      <div class="section-heading">
+        <div><span class="eyebrow">New composition</span><h1>Shape the sound.</h1></div>
+        <button class="text-button" id="clearButton">Clear</button>
+      </div>
+
+      <label class="field">
+        <span class="field-label">Track title</span>
+        <input id="title" value="midnight_signal" maxlength="100" autocomplete="off">
+      </label>
+
+      <div class="field">
+        <div class="field-row"><span class="field-label">Music direction</span><span class="counter" id="captionCount">0 / 12,000</span></div>
+        <textarea id="caption" rows="7" placeholder="Describe genre, tempo, key, vocals, instrumentation, arrangement, and production…">A nocturnal synthwave instrumental at 102 BPM in D minor. Pulsing analog bass, gated drum machine, glassy arpeggios and a soaring lead synth. Cinematic, spacious production with a slow build from restrained tension into a wide final section. No vocals.</textarea>
+        <div class="chips" aria-label="Direction presets">
+          <button data-preset="ambient">Ambient</button><button data-preset="synthwave">Synthwave</button><button data-preset="orchestral">Orchestral</button><button data-preset="lofi">Lo-fi</button><button data-preset="rock">Alt rock</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-row">
+          <span class="field-label">Lyrics & structure</span>
+          <label class="toggle"><input type="checkbox" id="instrumental" checked><span></span>Instrumental</label>
+        </div>
+        <textarea id="lyrics" rows="9" placeholder="[Verse]&#10;Write each section tag on its own line…" disabled>[Intro]
+(instrumental)
+
+[Outro]
+(instrumental)</textarea>
+        <p class="hint">Use section tags on their own lines: [Intro], [Verse], [Chorus], [Bridge], [Instrumental], [Outro].</p>
+      </div>
+
+      <div class="controls-grid">
+        <label class="field duration-field">
+          <span class="field-label">Maximum duration</span>
+          <div class="duration-control"><input type="range" id="durationRange" min="4" max="300" value="20" step="1"><div><input type="number" id="duration" min="1" max="300" value="20"><span>sec</span></div></div>
+        </label>
+        <label class="field">
+          <span class="field-label">Seed</span>
+          <div class="seed-control"><input type="number" id="seed" min="0" value="7"><button type="button" id="randomSeed" aria-label="Random seed">↻</button></div>
+        </label>
+      </div>
+
+      <button class="generate-button" id="generateButton"><span>Generate track</span><kbd>⌘ ↵</kbd></button>
+      <p class="error-message" id="errorMessage" role="alert"></p>
+    </section>
+
+    <aside class="output panel">
+      <div class="output-head"><div><span class="eyebrow">Render deck</span><h2>Output</h2></div><span class="format-tag">FLAC · 44.1 kHz</span></div>
+
+      <div class="visualizer" id="visualizer" aria-hidden="true">
+        <div class="orb"></div><div class="rings"><i></i><i></i><i></i></div>
+        <div class="bars" id="bars"></div>
+      </div>
+
+      <div class="empty-state" id="emptyState">
+        <strong>Ready when you are</strong>
+        <span>Your generated track will appear here.</span>
+      </div>
+
+      <div class="progress-card hidden" id="progressCard">
+        <div class="progress-copy"><span id="phaseLabel">Preparing models</span><strong id="progressValue">0%</strong></div>
+        <div class="progress-track"><i id="progressBar"></i></div>
+        <p id="phaseDetail">Loading the autoregressive music model onto Intel XPU.</p>
+      </div>
+
+      <div class="result-card hidden" id="resultCard">
+        <div class="track-meta"><div><span>Latest render</span><strong id="resultTitle">Untitled</strong></div><span id="resultDuration">—</span></div>
+        <audio id="audioPlayer" controls preload="metadata"></audio>
+        <div class="result-actions"><a id="downloadButton" class="secondary-button" download>Download FLAC</a><button id="remixButton" class="secondary-button">Create variation</button></div>
+        <code id="resultPath"></code>
+      </div>
+
+      <div class="pipeline">
+        <span>Pipeline</span>
+        <ol><li data-phase="ar"><i></i>AR composition</li><li data-phase="dit"><i></i>Flow matching</li><li data-phase="dav"><i></i>Audio decode</li></ol>
+      </div>
+    </aside>
+  </main>
+
+  <dialog id="settingsDialog">
+    <form method="dialog" id="settingsForm">
+      <div class="dialog-head"><div><span class="eyebrow">Preferences</span><h2>Studio settings</h2></div><button class="icon-button" value="cancel" aria-label="Close">×</button></div>
+      <label class="field"><span class="field-label">Output directory</span><input id="outputDirectory" required><p class="hint">An absolute local path. New renders are copied here automatically.</p></label>
+      <div class="dialog-actions"><button class="text-button" value="cancel">Cancel</button><button class="primary-small" type="submit">Save setting</button></div>
+    </form>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>
+

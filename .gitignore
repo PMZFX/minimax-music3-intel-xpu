@@ -1,0 +1,10 @@
+.venv/
+ComfyUI/models/diffusion_models/*.safetensors
+ComfyUI/models/text_encoders/*.safetensors
+ComfyUI/models/vae/*.safetensors
+ComfyUI/output/
+ComfyUI/temp/
+ComfyUI/user/
+settings.json
+logs/
+__pycache__/
